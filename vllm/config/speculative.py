@@ -48,6 +48,7 @@ SpeculativeMethod = Literal[
     "medusa",
     "mlp_speculator",
     "draft_model",
+    "dflash",
     "suffix",
     EagleModelTypes,
 ]
@@ -172,9 +173,9 @@ class SpeculativeConfig:
         the final hidden states.
         """
         factors: list[Any] = []
-        # Eagle3 affects the computation graph because it returns intermediate
-        # hidden states in addition to the final hidden state.
-        factors.append(self.method == "eagle3")
+        # Eagle3/DFlash affects the computation graph because it returns
+        # intermediate hidden states in addition to the final hidden state.
+        factors.append(self.method in ("eagle3", "dflash"))
         hash_str = safe_hash(str(factors).encode(), usedforsecurity=False).hexdigest()
         return hash_str
 
@@ -399,6 +400,11 @@ class SpeculativeConfig:
                     self.method = "eagle"
                 elif "eagle3" in self.draft_model_config.model.lower():
                     self.method = "eagle3"
+                elif ("dflash" in self.draft_model_config.model.lower()
+                      or "DFlashDraftModel" in getattr(
+                          self.draft_model_config.hf_config,
+                          "architectures", [])):
+                    self.method = "dflash"
                 elif self.draft_model_config.hf_config.model_type == "medusa":
                     self.method = "medusa"
                 elif self.draft_model_config.hf_config.model_type == "mlp_speculator":
@@ -423,7 +429,7 @@ class SpeculativeConfig:
                             "one layer. Might need some code changes "
                             "to support multiple layers."
                         )
-                elif self.method == "draft_model":
+                elif self.method in ("draft_model", "dflash"):
                     pass
                 else:
                     raise NotImplementedError(
